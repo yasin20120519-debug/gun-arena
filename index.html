@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gun Arena | میدان تفنگ</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:Vazirmatn,system-ui,sans-serif;
+    background:#0a0e17;color:#e8eef8;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    overflow:hidden;user-select:none;
+  }
+  #menu{
+    position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,#121a2e 0%,#0a0e17 70%);
+    z-index:20;gap:16px;padding:20px;
+  }
+  #menu h1{
+    font-size:clamp(2rem,6vw,3.2rem);font-weight:800;
+    background:linear-gradient(135deg,#ff6b35,#ff3d00);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    margin-bottom:8px;
+  }
+  #menu p{color:#8b9bb4;font-size:.95rem;margin-bottom:12px;text-align:center;max-width:420px}
+  .btn{
+    min-width:240px;padding:14px 28px;border:none;border-radius:14px;font-family:inherit;
+    font-size:1.05rem;font-weight:700;cursor:pointer;transition:transform .15s,box-shadow .2s;
+  }
+  .btn:hover{transform:scale(1.04)}
+  .btn:active{transform:scale(.97)}
+  .btn-primary{background:linear-gradient(135deg,#ff6b35,#e53935);color:#fff;box-shadow:0 8px 24px rgba(229,57,53,.4)}
+  .btn-secondary{background:#1c2638;color:#e8eef8;border:1px solid #2d3a52}
+  .btn-ghost{background:transparent;color:#8b9bb4;border:1px solid #2d3a52}
+  #hud{
+    position:fixed;top:0;left:0;right:0;padding:12px 18px;display:none;
+    justify-content:space-between;align-items:flex-start;z-index:10;pointer-events:none;
+    background:linear-gradient(180deg,rgba(10,14,23,.85),transparent);
+  }
+  .hud-box{background:rgba(20,28,45,.75);border:1px solid #2d3a52;border-radius:12px;padding:8px 14px;min-width:120px}
+  .hud-box .label{font-size:.7rem;color:#8b9bb4}
+  .hud-box .val{font-size:1.2rem;font-weight:800}
+  .hp-bar{height:8px;background:#1c2638;border-radius:4px;margin-top:4px;overflow:hidden}
+  .hp-fill{height:100%;background:linear-gradient(90deg,#43a047,#66bb6a);border-radius:4px;transition:width .2s}
+  canvas{display:block;background:#0d1420;border-radius:8px;box-shadow:0 0 60px rgba(0,0,0,.5);margin:auto}
+  #overlay{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.7);z-index:30;flex-direction:column;gap:16px;
+  }
+  #overlay.show{display:flex}
+  #overlay h2{font-size:2rem;font-weight:800}
+  .controls-info{
+    margin-top:20px;background:rgba(28,38,56,.6);border:1px solid #2d3a52;
+    border-radius:14px;padding:16px 20px;max-width:480px;font-size:.85rem;color:#8b9bb4;line-height:1.7;
+  }
+  .controls-info strong{color:#e8eef8}
+  #wave-banner{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    font-size:2.5rem;font-weight:800;color:#ff6b35;opacity:0;pointer-events:none;z-index:15;
+    text-shadow:0 0 30px rgba(255,107,53,.6);transition:opacity .3s;
+  }
+</style>
+</head>
+<body>
+<div id="menu">
+  <h1>⚔ میدان تفنگ</h1>
+  <p>بازی تفنگی سریع برای لپ‌تاپ — تک‌نفره یا دونفره روی یک کیبورد</p>
+  <button class="btn btn-primary" id="btnSolo">🎯 تک‌نفره (موج دشمنان)</button>
+  <button class="btn btn-secondary" id="btnDuo">👥 دونفره (هم‌تیمی)</button>
+  <button class="btn btn-ghost" id="btnVersus">⚡ دونفره (رقابتی)</button>
+  <div class="controls-info">
+    <strong>بازیکن ۱:</strong> حرکت W A S D — شلیک Space — مهارت خاص F<br>
+    <strong>بازیکن ۲:</strong> حرکت ← ↑ ↓ → — شلیک Enter — مهارت خاص Shift<br>
+    <strong>هدف تک‌نفره:</strong> زنده ماندن در موج‌های دشمن و گرفتن امتیاز بالا
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hud-box" id="hudP1">
+    <div class="label">بازیکن ۱</div>
+    <div class="val" id="score1">۰</div>
+    <div class="hp-bar"><div class="hp-fill" id="hp1" style="width:100%"></div></div>
+  </div>
+  <div class="hud-box" style="text-align:center">
+    <div class="label">موج</div>
+    <div class="val" id="waveNum">۱</div>
+  </div>
+  <div class="hud-box" id="hudP2" style="text-align:left;display:none">
+    <div class="label">بازیکن ۲</div>
+    <div class="val" id="score2">۰</div>
+    <div class="hp-bar"><div class="hp-fill" id="hp2" style="width:100%"></div></div>
+  </div>
+</div>
+
+<div id="wave-banner">موج ۱</div>
+<canvas id="c"></canvas>
+
+<div id="overlay">
+  <h2 id="overTitle">پایان بازی</h2>
+  <p id="overMsg" style="color:#8b9bb4"></p>
+  <button class="btn btn-primary" id="btnRestart">بازی دوباره</button>
+  <button class="btn btn-ghost" id="btnMenu">منوی اصلی</button>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, mode = 'solo', running = false, animId;
+const keys = {};
+const TAU = Math.PI * 2;
+
+function resize() {
+  const maxW = Math.min(window.innerWidth - 20, 960);
+  const maxH = Math.min(window.innerHeight - 20, 640);
+  W = canvas.width = maxW;
+  H = canvas.height = maxH;
+}
+window.addEventListener('resize', resize);
+resize();
+
+window.addEventListener('keydown', e => { keys[e.code] = true; if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+class Bullet {
+  constructor(x, y, angle, owner, color, speed = 11, dmg = 1) {
+    this.x = x; this.y = y; this.angle = angle;
+    this.vx = Math.cos(angle) * speed; this.vy = Math.sin(angle) * speed;
+    this.owner = owner; this.color = color; this.r = 4; this.life = 90; this.dmg = dmg;
+  }
+  update() { this.x += this.vx; this.y += this.vy; this.life--; }
+  draw() {
+    ctx.beginPath();
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = this.color; ctx.shadowBlur = 10;
+    ctx.arc(this.x, this.y, this.r, 0, TAU);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+class Player {
+  constructor(x, y, color, controls, id) {
+    this.x = x; this.y = y; this.color = color; this.controls = controls; this.id = id;
+    this.r = 16; this.hp = 100; this.maxHp = 100; this.angle = 0;
+    this.speed = 4.2; this.cooldown = 0; this.score = 0;
+    this.specialCd = 0; this.alive = true; this.flash = 0;
+  }
+  update(enemies, bullets) {
+    if (!this.alive) return;
+    let dx = 0, dy = 0;
+    const c = this.controls;
+    if (keys[c.up]) dy -= 1;
+    if (keys[c.down]) dy += 1;
+    if (keys[c.left]) dx -= 1;
+    if (keys[c.right]) dx += 1;
+    if (dx || dy) {
+      const len = Math.hypot(dx, dy);
+      this.x += (dx / len) * this.speed;
+      this.y += (dy / len) * this.speed;
+      this.angle = Math.atan2(dy, dx);
+    }
+    this.x = Math.max(this.r, Math.min(W - this.r, this.x));
+    this.y = Math.max(this.r, Math.min(H - this.r, this.y));
+
+    if (this.cooldown > 0) this.cooldown--;
+    if (this.specialCd > 0) this.specialCd--;
+    if (this.flash > 0) this.flash--;
+
+    if (keys[c.shoot] && this.cooldown <= 0) {
+      bullets.push(new Bullet(this.x + Math.cos(this.angle)*22, this.y + Math.sin(this.angle)*22, this.angle, this.id, this.color));
+      this.cooldown = 10;
+    }
+    if (keys[c.special] && this.specialCd <= 0) {
+      for (let i = -2; i <= 2; i++) {
+        bullets.push(new Bullet(this.x, this.y, this.angle + i * 0.18, this.id, this.color, 10, 1.5));
+      }
+      this.specialCd = 180;
+    }
+  }
+  hit(dmg) {
+    this.hp -= dmg; this.flash = 8;
+    if (this.hp <= 0) { this.hp = 0; this.alive = false; }
+  }
+  draw() {
+    if (!this.alive) ctx.globalAlpha = 0.35;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+    ctx.fillStyle = this.flash ? '#fff' : this.color;
+    ctx.beginPath();
+    ctx.moveTo(18, 0); ctx.lineTo(-12, -12); ctx.lineTo(-6, 0); ctx.lineTo(-12, 12);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#cfd8dc';
+    ctx.fillRect(8, -3, 16, 6);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    if (this.alive) {
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(255,255,255,.15)';
+      ctx.lineWidth = 3;
+      ctx.arc(this.x, this.y, this.r + 6, 0, TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.strokeStyle = this.color;
+      ctx.arc(this.x, this.y, this.r + 6, -Math.PI/2, -Math.PI/2 + TAU * (this.hp / this.maxHp));
+      ctx.stroke();
+    }
+  }
+}
+
+class Enemy {
+  constructor(x, y, type = 0) {
+    this.x = x; this.y = y; this.type = type;
+    this.r = type === 1 ? 20 : type === 2 ? 12 : 14;
+    this.hp = type === 1 ? 8 : type === 2 ? 2 : 3;
+    this.speed = type === 2 ? 3.2 : type === 1 ? 1.4 : 2.1;
+    this.color = type === 1 ? '#ab47bc' : type === 2 ? '#ef5350' : '#26a69a';
+    this.angle = 0; this.shootCd = 40 + Math.random() * 40;
+  }
+  update(players, bullets) {
+    let target = null, best = Infinity;
+    for (const p of players) {
+      if (!p.alive) continue;
+      const d = Math.hypot(p.x - this.x, p.y - this.y);
+      if (d < best) { best = d; target = p; }
+    }
+    if (target) {
+      this.angle = Math.atan2(target.y - this.y, target.x - this.x);
+      this.x += Math.cos(this.angle) * this.speed;
+      this.y += Math.sin(this.angle) * this.speed;
+      if (this.type === 1) {
+        this.shootCd--;
+        if (this.shootCd <= 0 && best < 320) {
+          bullets.push(new Bullet(this.x, this.y, this.angle, 'enemy', '#ce93d8', 5, 12));
+          this.shootCd = 70;
+        }
+      }
+    }
+  }
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = this.color; ctx.shadowBlur = 12;
+    if (this.type === 1) {
+      ctx.beginPath();
+      ctx.moveTo(16,0); ctx.lineTo(-14,-14); ctx.lineTo(-14,14); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, this.r, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(4, -2, 12, 4);
+    }
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+}
+
+let players = [], enemies = [], bullets = [], particles = [];
+let wave = 1, waveTimer = 0, spawnLeft = 0, gameOver = false;
+
+function spawnWave() {
+  spawnLeft = 4 + wave * 2;
+  if (mode !== 'solo') spawnLeft = Math.floor(spawnLeft * 0.7);
+  waveTimer = 90;
+  const banner = document.getElementById('wave-banner');
+  banner.textContent = 'موج ' + wave;
+  banner.style.opacity = '1';
+  setTimeout(() => banner.style.opacity = '0', 1200);
+}
+
+function spawnEnemy() {
+  const side = Math.floor(Math.random() * 4);
+  let x, y;
+  if (side === 0) { x = Math.random() * W; y = -20; }
+  else if (side === 1) { x = W + 20; y = Math.random() * H; }
+  else if (side === 2) { x = Math.random() * W; y = H + 20; }
+  else { x = -20; y = Math.random() * H; }
+  let type = 0;
+  if (wave >= 3 && Math.random() < 0.25) type = 2;
+  if (wave >= 5 && Math.random() < 0.12) type = 1;
+  enemies.push(new Enemy(x, y, type));
+}
+
+function addParticles(x, y, color, n = 8) {
+  for (let i = 0; i < n; i++) {
+    particles.push({
+      x, y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6,
+      life: 20 + Math.random() * 15, color, r: 2 + Math.random() * 3
+    });
+  }
+}
+
+function startGame(m) {
+  mode = m;
+  players = [];
+  enemies = [];
+  bullets = [];
+  particles = [];
+  wave = 1;
+  gameOver = false;
+  running = true;
+
+  players.push(new Player(W * 0.3, H / 2, '#42a5f5', {
+    up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', shoot: 'Space', special: 'KeyF'
+  }, 1));
+
+  if (mode !== 'solo') {
+    players.push(new Player(W * 0.7, H / 2, '#ff7043', {
+      up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', shoot: 'Enter', special: 'ShiftLeft'
+    }, 2));
+    document.getElementById('hudP2').style.display = 'block';
+  } else {
+    document.getElementById('hudP2').style.display = 'none';
+  }
+
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('overlay').classList.remove('show');
+  spawnWave();
+  loop();
+}
+
+function endGame(msg) {
+  running = false;
+  gameOver = true;
+  document.getElementById('overTitle').textContent = 'پایان بازی';
+  document.getElementById('overMsg').textContent = msg;
+  document.getElementById('overlay').classList.add('show');
+  cancelAnimationFrame(animId);
+}
+
+function updateHud() {
+  document.getElementById('score1').textContent = players[0] ? players[0].score : 0;
+  document.getElementById('hp1').style.width = (players[0] ? players[0].hp : 0) + '%';
+  document.getElementById('waveNum').textContent = wave;
+  if (players[1]) {
+    document.getElementById('score2').textContent = players[1].score;
+    document.getElementById('hp2').style.width = players[1].hp + '%';
+  }
+}
+
+function loop() {
+  if (!running) return;
+  animId = requestAnimationFrame(loop);
+
+  ctx.fillStyle = '#0d1420';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(45,58,82,.35)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  if (waveTimer > 0) waveTimer--;
+  else if (spawnLeft > 0 && enemies.length < 18) {
+    if (Math.random() < 0.04 + wave * 0.003) { spawnEnemy(); spawnLeft--; }
+  } else if (spawnLeft <= 0 && enemies.length === 0) {
+    wave++;
+    spawnWave();
+  }
+
+  for (const p of players) p.update(enemies, bullets);
+  for (const e of enemies) e.update(players, bullets);
+
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.update();
+    if (b.life <= 0 || b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) {
+      bullets.splice(i, 1); continue;
+    }
+    if (b.owner !== 'enemy') {
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        const e = enemies[j];
+        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) {
+          e.hp -= b.dmg;
+          addParticles(b.x, b.y, e.color, 4);
+          bullets.splice(i, 1);
+          if (e.hp <= 0) {
+            const killer = players.find(p => p.id === b.owner);
+            if (killer) killer.score += e.type === 1 ? 50 : e.type === 2 ? 15 : 10;
+            addParticles(e.x, e.y, e.color, 14);
+            enemies.splice(j, 1);
+          }
+          break;
+        }
+      }
+    } else {
+      for (const p of players) {
+        if (!p.alive) continue;
+        if (Math.hypot(b.x - p.x, b.y - p.y) < p.r + b.r) {
+          p.hit(b.dmg);
+          addParticles(b.x, b.y, p.color, 5);
+          bullets.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  for (const e of enemies) {
+    for (const p of players) {
+      if (!p.alive) continue;
+      if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r - 2) {
+        p.hit(0.4);
+      }
+    }
+  }
+
+  if (mode === 'versus') {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      if (b.owner === 'enemy') continue;
+      for (const p of players) {
+        if (!p.alive || p.id === b.owner) continue;
+        if (Math.hypot(b.x - p.x, b.y - p.y) < p.r + b.r) {
+          p.hit(18);
+          addParticles(b.x, b.y, p.color, 6);
+          bullets.splice(i, 1);
+          const killer = players.find(x => x.id === b.owner);
+          if (killer) killer.score += 25;
+          break;
+        }
+      }
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx; pt.y += pt.vy; pt.life--;
+    pt.vx *= 0.96; pt.vy *= 0.96;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.min(1, pt.life / 15);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  for (const e of enemies) e.draw();
+  for (const b of bullets) b.draw();
+  for (const p of players) p.draw();
+
+  updateHud();
+
+  if (mode === 'solo' || mode === 'duo') {
+    if (players.every(p => !p.alive)) {
+      const sc = players.reduce((a, p) => a + p.score, 0);
+      endGame('امتیاز کل: ' + sc + '  |  موج: ' + wave);
+    }
+  } else if (mode === 'versus') {
+    const alive = players.filter(p => p.alive);
+    if (alive.length <= 1) {
+      if (alive.length === 1) endGame('برنده: بازیکن ' + alive[0].id + ' با امتیاز ' + alive[0].score);
+      else endGame('تساوی!');
+    }
+  }
+}
+
+document.getElementById('btnSolo').onclick = () => startGame('solo');
+document.getElementById('btnDuo').onclick = () => startGame('duo');
+document.getElementById('btnVersus').onclick = () => startGame('versus');
+document.getElementById('btnRestart').onclick = () => startGame(mode);
+document.getElementById('btnMenu').onclick = () => {
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('menu').style.display = 'flex';
+  running = false;
+  cancelAnimationFrame(animId);
+};
+</script>
+</body>
+</html>
